@@ -1,237 +1,455 @@
 import java.util.*;
 
-abstract class Member{
-    private String id;
-    private String name;
-    private List<Loan> loans;
-    protected Member(String id, String name) {
-        this.id = id;
-        this.name = name;
-        this.loans = new ArrayList<>();
-    }
-    public String getName(){return this.name;}
-    public String getId(){return this.id;} 
-    public List<Loan> getLoans() {return this.loans;}
-    public void removeloan(Loan returned){
-        this.loans.remove(returned);
-    }
-    public void setLoan(Loan l){loans.add(l);}
-    public abstract int getLoanPeriod();
-    public abstract int getMaxItems();
-}
+class Library {
+    private final Map<String, LibraryItem> items = new LinkedHashMap<>();
+    private final Map<String, Member> members = new LinkedHashMap<>();
+    private final Map<String, Loan> activeLoans = new LinkedHashMap<>();
+    private int currentDay = 0;
 
-class Faculty extends Member{
-    public Faculty(String id, String name){
-        super(id,name);
+    public void addBook(String id, String title, String author) {
+        addItem(new Book(id, title, author));
     }
-    @Override 
-    public int getMaxItems(){
-        return 5; 
-    }
-    @Override 
-    public int getLoanPeriod(){return 30;}
-}
-class Staff extends Member{
-    public Staff(String id, String name){
-        super(id,name);
-    }
-    @Override 
-    public int getMaxItems(){
-        return 4;//doubt
-    }
-    @Override 
-    public int getLoanPeriod(){return 21;}
-}
-class Student extends Member{
-    public Student (String id, String name){
-        super(id,name);
-    }
-    @Override 
-    public int getMaxItems(){
-        return 3;
-    }
-    @Override 
-    public int getLoanPeriod(){return 14;}
-}
 
-
-
-class Loan{
-    private LibraryItem item;
-    private Member member;
-    private int dueDay;
-    public Loan(LibraryItem item,Member member,int dueday){
-        this.item = item;
-        this.member= member;
-        this.dueDay = dueday;
+    public void addMagazine(String id, String title, String issue) {
+        addItem(new Magazine(id, title, issue));
     }
-    public LibraryItem getItem(){return this.item;}
-    public Member getMember(){return this.member;}
-    public int getDueDay(){return this.dueDay;}
-    public int getFineRate(){
-        if (item instanceof Book){
-            return 2;
+
+    public void addReferenceBook(String id, String title, String author) {
+        addItem(new ReferenceBook(id, title, author));
+    }
+
+    private void addItem(LibraryItem item) {
+        if (items.containsKey(item.getId())) {
+            throw new LibraryException("Item ID already exists: " + item.getId());
         }
-        else if (item instanceof Magazine){
-            return 1;
+        items.put(item.getId(), item);
+    }
+
+    public void addMember(String id, String name, String type) {
+        if (members.containsKey(id)) {
+            throw new LibraryException("Member ID already exists: " + id);
         }
-        else return 0;//error
-    }
-    
-}
 
-/**
- * Borrowable
- */
-interface Borrowable {
-    int getFineRate();
-}
-abstract class LibraryItem{
-    private String id;
-    private String title;
-    private Loan currentLoan;
-    protected LibraryItem(String id,String name){
-        this.id = id;
-        this.title = name;
-    }
-    public String getId(){return this.id;}
-    public String getTitle(){return this.title;}
-    public Loan getcurreLoan(){return currentLoan;}
-    public void setLoan(Loan newloan){this.currentLoan = newloan;}
-    public void clearloan(){this.currentLoan = null;}
-}
-
-class ReferenceBook extends LibraryItem{
-    private String author;
-    public ReferenceBook(String id, String name,String author){
-        super(id,name);
-        this.author = author;
-    }
-    public String getAuthor(){return this.author;}
-    public String getType(){return "Reference Book";}//doubt
-}
-
-class Book extends LibraryItem implements Borrowable{
-    private String author;
-    public Book(String id,String name,String author){
-        super(id,name);
-        this.author = author;
-    }
-    public String getAuthor(){return this.author;}
-    public String getType(){return "Book";}
-    public int getFineRate(){return 2;}//doubt
-}
-
-class Magazine extends LibraryItem implements Borrowable{
-    private String issue;
-    public Magazine(String id, String name,String issue){
-        super(id,name);
-        this.issue = issue;
-    }
-    public String getIssue(){return this.issue;}
-    public String getType(){return "Magazine";}
-    public int getFineRate(){return 1;}
-}
-
-
-
-public class Library{
-    private Map<String,LibraryItem> items;
-    private Map<String,Member> members;
-    private ArrayList<Loan> activeLoans;
-    private int currentDay;
-    public Library(){
-        items = new HashMap<>();
-        members = new HashMap<>();
-        activeLoans=new ArrayList<Loan>();
-        currentDay = 0;
-    }
-    public Member getMember(String id){
-        for (Member mem:members.values()){
-            if (mem.getId().equals(id)) return mem;
+        Member member;
+        switch (type.toUpperCase(Locale.ROOT)) {
+            case "FACULTY": member = new Faculty(id, name); break;
+            case "STAFF":   member = new Staff(id, name); break;
+            case "STUDENT": member = new Student(id, name); break;
+            default: throw new LibraryException("Unknown member type: " + type);
         }
-        return null;
-        //error if not got any member.
+        members.put(id, member);
     }
-    public List<Loan> getOverDueLoans(){
-        List <Loan> overdues = new ArrayList<>();
-        for (Loan loan:activeLoans){
-            if (currentDay>loan.getDueDay()) {
-                overdues.add(loan);
-            }
+
+    public int borrowItem(String memberId, String itemId) {
+        Member member = getMemberOrThrow(memberId);
+        LibraryItem item = getItemOrThrow(itemId);
+
+        if (!item.isBorrowable()) {
+            throw new ItemNotAvailableException(itemId + " cannot be borrowed");
         }
-        return overdues;
-    }
-    public List<LibraryItem> getInventory(){
-        List<LibraryItem>inventory = new ArrayList<>();
-        for (LibraryItem it:items.values()){
-            inventory.add(it);
+        if (!item.isAvailable()) {
+            throw new ItemNotAvailableException(itemId + " is on loan");
         }
-        return inventory;
-    }
-    public LibraryItem getItem(String itemId){
-        for (LibraryItem it:items.values()){
-            if (it.getId().equals(itemId)){return it;}
+        if (!member.canBorrow()) {
+            throw new BorrowLimitExceededException(memberId, member.getMaxItems());
         }
-        return null; //error: if item not found.
+
+        int dueDay = currentDay + member.getLoanPeriod();
+        Loan loan = new Loan(item, member, dueDay);
+        item.setCurrentLoan(loan);
+        member.addLoan(loan);
+        activeLoans.put(itemId, loan);
+        return dueDay;
     }
-    public int getCurrentDay(){return currentDay;}
-    public List<Loan> getMemberLoans(String memId){
-        Member member = getMember(memId);
-        return member.getLoans(); 
+
+    public int returnItem(String itemId) {
+        LibraryItem item = getItemOrThrow(itemId);
+        Loan loan = item.getCurrentLoan();
+
+        if (loan == null) {
+            throw new ItemNotOnLoanException(itemId);
+        }
+
+        int fine = loan.calculateFine(currentDay);
+        loan.getMember().removeLoan(loan);
+        item.setCurrentLoan(null);
+        activeLoans.remove(itemId);
+        return fine;
     }
-    public int advanceDays(int days){
+
+    public int advanceDays(int days) {
+        if (days < 0) {
+            throw new LibraryException("Days to advance cannot be negative");
+        }
         currentDay += days;
         return currentDay;
     }
-    void addBook(String id, String title ,String author){
-        Book b = new Book(id,title,author);
-        items.put(id, b);
-    }
-    void addMagazine(String id, String title ,String issue){
-        Magazine b = new Magazine (id,title,issue);
-        items.put(id, b);
-    }
-    void addReferenceBook(String id,String title,String author){
-        ReferenceBook b = new ReferenceBook(id, title, author);
-        items.put(id,b);
-    }
-    void addMember(String id, String name, String type){
-        
-        if (type.equals("Faculty")){
-            Member m = new Faculty(id,name);
-            members.put(id,m);
-        }
-        else if (type.equals("Student")){
-            Member m = new Student(id, name);
-            members.put(id,m);
-        }
-        else if (type.equals("Staff")){
-            Member m = new Staff(id, name);
-            members.put(id,m);
-        }
-    }
-    public int borrowItem(String memberId, String itemId){
-        Member borrower = getMember(memberId);
-        LibraryItem it = getItem(itemId);
-        Loan newloan = new Loan(it, borrower, currentDay+borrower.getLoanPeriod());
-        it.setLoan(newloan);
-        borrower.setLoan(newloan);
-        activeLoans.add(newloan);
-        return newloan.getDueDay();
-    }
-    public int returnItem(String itemId){
-        LibraryItem tbr = getItem(itemId);
-        for (Loan l:activeLoans){
-            if (l.getItem().equals(tbr)){
-                Member jisneborrowkiya = l.getMember();
-                int due = Math.max(0,currentDay-l.getDueDay())*l.getFineRate();
-                jisneborrowkiya.removeloan(l);
-                activeLoans.removeIf(loan -> loan.equals(l));
-                tbr.clearloan();
-                return due;
+
+
+    public List<LibraryItem> searchItems(String query) {
+        List<LibraryItem> result = new ArrayList<>();
+        String q = query.toLowerCase(Locale.ROOT);
+
+        for (LibraryItem item : items.values()) {
+            if (item.getTitle().toLowerCase(Locale.ROOT).contains(q)) {
+                result.add(item);
             }
         }
-        return 0;//error
+
+        result.sort(Comparator.comparing(
+                LibraryItem::getTitle,
+                String.CASE_INSENSITIVE_ORDER
+        ).thenComparing(LibraryItem::getId));
+        return result;
+    }
+
+    public List<Loan> getMemberLoans(String memberId) {
+        Member member = getMemberOrThrow(memberId);
+        List<Loan> result = new ArrayList<>(member.getLoans());
+
+        result.sort(Comparator.comparingInt(Loan::getDueDay)
+                .thenComparing(loan -> loan.getItem().getId()));
+        return result;
+    }
+
+    public List<Loan> getOverdueLoans() {
+        List<Loan> result = new ArrayList<>();
+
+        for (Loan loan : activeLoans.values()) {
+            if (loan.isOverdue(currentDay)) {
+                result.add(loan);
+            }
+        }
+
+        result.sort(Comparator
+                .comparingInt((Loan loan) -> loan.getDaysLate(currentDay))
+                .reversed()
+                .thenComparing(loan -> loan.getItem().getId()));
+        return result;
+    }
+
+    public List<LibraryItem> getInventory() {
+        List<LibraryItem> result = new ArrayList<>(items.values());
+        result.sort(Comparator.comparing(LibraryItem::getId));
+        return result;
+    }
+
+    public int getCurrentDay() {
+        return currentDay;
+    }
+
+    public Member getMember(String id) {
+        return members.get(id);
+    }
+
+    public LibraryItem getItem(String id) {
+        return items.get(id);
+    }
+
+    private Member getMemberOrThrow(String id) {
+        Member member = getMember(id);
+        if (member == null) throw new MemberNotFoundException(id);
+        return member;
+    }
+
+    private LibraryItem getItemOrThrow(String id) {
+        LibraryItem item = getItem(id);
+        if (item == null) throw new ItemNotFoundException(id);
+        return item;
+    }
+
+    /* ---------- Command-line driver: Part B commands only ---------- */
+
+        public static void main(String[] args) {
+            Library library = new Library();
+            Scanner scanner = new Scanner(System.in);
+
+            while (scanner.hasNextLine()) {
+                String line = scanner.nextLine().trim();
+                if (line.isEmpty()) continue;
+
+                String[] p = line.split("\\|", -1);
+                String command = p[0].trim().toUpperCase(Locale.ROOT);
+
+                try {
+                    switch (command) {
+                        case "ADD_BOOK":
+                            require(p, 4);
+                            library.addBook(p[1].trim(), p[2].trim(), p[3].trim());
+                            System.out.println("OK");
+                            break;
+                        case "ADD_MAGAZINE":
+                            require(p, 4);
+                            library.addMagazine(p[1].trim(), p[2].trim(), p[3].trim());
+                            System.out.println("OK");
+                            break;
+                        case "ADD_REFERENCE":
+                            require(p, 4);
+                            library.addReferenceBook(p[1].trim(), p[2].trim(), p[3].trim());
+                            System.out.println("OK");
+                            break;
+                        case "ADD_MEMBER":
+                            require(p, 4);
+                            library.addMember(p[1].trim(), p[2].trim(), p[3].trim());
+                            System.out.println("OK");
+                            break;
+                        case "INVENTORY":
+                            for (LibraryItem item : library.getInventory()) {
+                                if (!item.isBorrowable()) {
+                                    System.out.println(item.getId() + "|REFERENCE|NOT_BORROWABLE");
+                                } else if (item.isAvailable()) {
+                                    System.out.println(item.getId() + "|" + item.getType()
+                                            + "|AVAILABLE");
+                                } else {
+                                    System.out.println(item.getId() + "|" + item.getType()
+                                            + "|ON_LOAN|" + item.getCurrentLoan().getMember().getId());
+                                }
+                            }
+                            break;
+                        case "BORROW":
+                            require(p, 3);
+                            System.out.println("OK due on day " +
+                                    library.borrowItem(p[1].trim(), p[2].trim()));
+                            break;
+                        case "RETURN":
+                            require(p, 2);
+                            System.out.println("OK fine " + library.returnItem(p[1].trim()));
+                            break;
+                        case "ADVANCE":
+                            require(p, 2);
+                            System.out.println("OK today is day " +
+                                    library.advanceDays(Integer.parseInt(p[1].trim())));
+                            break;
+
+                        case "SEARCH":
+                            require(p, 2);
+                            List<LibraryItem> matches =
+                                    library.searchItems(p[1].trim());
+                            if (matches.isEmpty()) {
+                                System.out.println("NONE");
+                            } else {
+                                for (LibraryItem item : matches) {
+                                    System.out.println(item.getId() + "|"
+                                            + item.getType() + "|"
+                                            + item.getTitle());
+                                }
+                            }
+                            break;
+
+                        case "LOANS":
+                            require(p, 2);
+                            List<Loan> memberLoans =
+                                    library.getMemberLoans(p[1].trim());
+                            if (memberLoans.isEmpty()) {
+                                System.out.println("NONE");
+                            } else {
+                                for (Loan loan : memberLoans) {
+                                    System.out.println(loan.getItem().getId() + "|"
+                                            + loan.getItem().getTitle() + "|"
+                                            + loan.getDueDay());
+                                }
+                            }
+                            break;
+
+                        case "OVERDUE":
+                            require(p, 1);
+                            List<Loan> overdueLoans = library.getOverdueLoans();
+                            if (overdueLoans.isEmpty()) {
+                                System.out.println("NONE");
+                            } else {
+                                for (Loan loan : overdueLoans) {
+                                    int daysLate = loan.getDaysLate(
+                                            library.getCurrentDay());
+                                    System.out.println(loan.getItem().getId() + "|"
+                                            + loan.getMember().getId() + "|"
+                                            + daysLate + "|"
+                                            + loan.calculateFine(library.getCurrentDay()));
+                                }
+                            }
+                            break;
+
+                        case "EXIT":
+                            return;
+                        default:
+                            throw new LibraryException("Unknown command: " + command);
+                    }
+                } catch (LibraryException | IllegalArgumentException ex) {
+                    System.out.println("ERROR " + ex.getMessage());
+                }
+            }
+            scanner.close();
+        }
+
+        private static void require(String[] parts, int expected) {
+            if (parts.length != expected) {
+                throw new IllegalArgumentException("Wrong number of fields for " + parts[0]);
+            }
+        }
+}
+
+
+/* ---------- Items ---------- */
+
+abstract class LibraryItem {
+    private final String id;
+    private final String title;
+    private Loan currentLoan;
+
+    protected LibraryItem(String id, String title) {
+        this.id = Objects.requireNonNull(id);
+        this.title = Objects.requireNonNull(title);
+    }
+
+    public String getId() { return id; }
+    public String getTitle() { return title; }
+    public Loan getCurrentLoan() { return currentLoan; }
+    public void setCurrentLoan(Loan loan) { currentLoan = loan; }
+    public boolean isAvailable() { return currentLoan == null; }
+
+    public abstract String getType();
+    public abstract boolean isBorrowable();
+}
+
+interface Borrowable {
+    int getFineRate();
+}
+
+class Book extends LibraryItem implements Borrowable {
+    private final String author;
+
+    public Book(String id, String title, String author) {
+        super(id, title);
+        this.author = Objects.requireNonNull(author);
+    }
+
+    public String getAuthor() { return author; }
+    public String getType() { return "BOOK"; }
+    public boolean isBorrowable() { return true; }
+    public int getFineRate() { return 2; }
+}
+
+class Magazine extends LibraryItem implements Borrowable {
+    private final String issue;
+
+    public Magazine(String id, String title, String issue) {
+        super(id, title);
+        this.issue = Objects.requireNonNull(issue);
+    }
+
+    public String getIssue() { return issue; }
+    public String getType() { return "MAGAZINE"; }
+    public boolean isBorrowable() { return true; }
+    public int getFineRate() { return 1; }
+}
+
+class ReferenceBook extends LibraryItem {
+    private final String author;
+
+    public ReferenceBook(String id, String title, String author) {
+        super(id, title);
+        this.author = Objects.requireNonNull(author);
+    }
+
+    public String getAuthor() { return author; }
+    public String getType() { return "REFERENCE"; }
+    public boolean isBorrowable() { return false; }
+}
+
+/* ---------- Members ---------- */
+
+abstract class Member {
+    private final String id;
+    private final String name;
+    private final List<Loan> loans = new ArrayList<>();
+
+    protected Member(String id, String name) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public List<Loan> getLoans() { return Collections.unmodifiableList(loans); }
+    public void addLoan(Loan loan) { loans.add(loan); }
+    public void removeLoan(Loan loan) { loans.remove(loan); }
+    public boolean canBorrow() { return loans.size() < getMaxItems(); }
+
+    public abstract int getMaxItems();
+    public abstract int getLoanPeriod();
+}
+
+class Faculty extends Member {
+    public Faculty(String id, String name) { super(id, name); }
+    public int getMaxItems() { return 5; }
+    public int getLoanPeriod() { return 30; }
+}
+
+class Staff extends Member {
+    public Staff(String id, String name) { super(id, name); }
+    public int getMaxItems() { return 4; }
+    public int getLoanPeriod() { return 21; }
+}
+
+class Student extends Member {
+    public Student(String id, String name) { super(id, name); }
+    public int getMaxItems() { return 3; }
+    public int getLoanPeriod() { return 14; }
+}
+
+/* ---------- Loan and exceptions ---------- */
+
+class Loan {
+    private final LibraryItem item;
+    private final Member member;
+    private final int dueDay;
+
+    public Loan(LibraryItem item, Member member, int dueDay) {
+        this.item = Objects.requireNonNull(item);
+        this.member = Objects.requireNonNull(member);
+        this.dueDay = dueDay;
+    }
+
+    public LibraryItem getItem() { return item; }
+    public Member getMember() { return member; }
+    public int getDueDay() { return dueDay; }
+
+    public boolean isOverdue(int currentDay) {
+        return currentDay > dueDay;
+    }
+
+    public int getDaysLate(int currentDay) {
+        return Math.max(0, currentDay - dueDay);
+    }
+
+    public int calculateFine(int currentDay) {
+        if (!(item instanceof Borrowable)) return 0;
+        return getDaysLate(currentDay) * ((Borrowable) item).getFineRate();
     }
 }
+
+class LibraryException extends RuntimeException {
+    public LibraryException(String message) { super(message); }
+}
+
+class ItemNotFoundException extends LibraryException {
+    public ItemNotFoundException(String id) { super("item " + id + " not found"); }
+}
+
+class MemberNotFoundException extends LibraryException {
+    public MemberNotFoundException(String id) { super("member " + id + " not found"); }
+}
+
+class ItemNotAvailableException extends LibraryException {
+    public ItemNotAvailableException(String message) { super(message); }
+}
+
+class ItemNotOnLoanException extends LibraryException {
+    public ItemNotOnLoanException(String id) { super(id + " is not on loan"); }
+}
+
+class BorrowLimitExceededException extends LibraryException {
+    public BorrowLimitExceededException(String memberId, int max) {
+        super(memberId + " has reached the limit of " + max);
+    }
+}
+

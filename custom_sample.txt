@@ -1,0 +1,46 @@
+
+ADD_BOOK|B1|Introduction to Algorithms|Cormen
+ADD_BOOK|B2|Data Structures|Lipschutz
+ADD_BOOK|B3|Computer Networks|Tanenbaum
+ADD_BOOK|B4|Operating Systems|Silberschatz
+ADD_BOOK|B5|Database Systems|Korth
+ADD_BOOK|B6|Software Engineering|Pressman
+ADD_BOOK|B7|Computer Architecture|Patterson
+ADD_BOOK|B8|Discrete Mathematics|Rosen
+ADD_BOOK|B9|Artificial Intelligence|Russell
+ADD_BOOK|B10|Machine Learning|Mitchell
+ADD_BOOK|B11|Compiler Design|Aho
+ADD_BOOK|B12|Digital Logic|Morris
+ADD_BOOK|B13|Computer Graphics|Foley
+ADD_MAGAZINE|M1|Resonance|November 2026
+ADD_REFERENCE|R1|Encyclopedia|Various Authors
+ADD_MEMBER|S1|Ananya Rao|STUDENT
+ADD_MEMBER|T1|Ravi Kumar|STAFF
+ADD_MEMBER|F1|Meera Iyer|FACULTY
+BORROW|S1|B1
+BORROW|T1|B1
+BORROW|S1|B99
+BORROW|X1|B3
+BORROW|T1|R1
+BORROW|S1|B2
+BORROW|S1|M1
+BORROW|S1|B3
+BORROW|T1|B4
+BORROW|T1|B5
+BORROW|T1|B6
+BORROW|T1|B7
+BORROW|T1|B8
+BORROW|F1|B8
+BORROW|F1|B9
+BORROW|F1|B10
+BORROW|F1|B11
+BORROW|F1|B12
+BORROW|F1|B13
+ADVANCE|20
+RETURN|B1
+RETURN|B1
+LOANS|S1
+OVERDUE
+INVENTORY
+SEARCH|computer
+SEARCH|xyz

@@ -12,33 +12,44 @@ abstract class Member{
     public String getName(){return this.name;}
     public String getId(){return this.id;} 
     public List<Loan> getLoans() {return this.loans;}
+    public void removeloan(Loan returned){
+        this.loans.remove(returned);
+    }
+    public abstract int getLoanPeriod();
+    public abstract int getMaxItems();
 }
 
 class Faculty extends Member{
     public Faculty(String id, String name){
         super(id,name);
     }
+    @Override 
     public int getMaxItems(){
         return 5; 
     }
+    @Override 
     public int getLoanPeriod(){return 30;}
 }
 class Staff extends Member{
     public Staff(String id, String name){
         super(id,name);
     }
+    @Override 
     public int getMaxItems(){
         return 4;//doubt
     }
+    @Override 
     public int getLoanPeriod(){return 21;}
 }
 class Student extends Member{
     public Student (String id, String name){
         super(id,name);
     }
+    @Override 
     public int getMaxItems(){
         return 3;
     }
+    @Override 
     public int getLoanPeriod(){return 14;}
 }
 
@@ -56,6 +67,15 @@ class Loan{
     public LibraryItem getItem(){return this.item;}
     public Member getMember(){return this.member;}
     public int getDueDay(){return this.dueDay;}
+    public int getFineRate(){
+        if (item instanceof Book){
+            return 2;
+        }
+        else if (item instanceof Magazine){
+            return 1;
+        }
+        else return 0;//error
+    }
     
 }
 
@@ -75,6 +95,8 @@ abstract class LibraryItem{
     }
     public String getId(){return this.id;}
     public String getTitle(){return this.title;}
+    public Loan getcurreLoan(){return currentLoan;}
+    public void setLoan(Loan newloan){this.currentLoan = newloan;}
 }
 
 class ReferenceBook extends LibraryItem{
@@ -114,18 +136,24 @@ class Magazine extends LibraryItem implements Borrowable{
 public class Library{
     private Map<String,LibraryItem> items;
     private Map<String,Member> members;
-    private Map<String,Loan> activeLoans;
+    private ArrayList<Loan> activeLoans;
     private int currentDay;
+    public Library(){
+        items = new HashMap<>();
+        members = new HashMap<>();
+        activeLoans=new ArrayList<Loan>();
+        currentDay = 0;
+    }
     public Member getMember(String id){
         for (Member mem:members.values()){
-            if (mem.getId()==id) return mem;
+            if (mem.getId().equals(id)) return mem;
         }
         return null;
         //error if not got any member.
     }
     public List<Loan> getOverDueLoans(){
         List <Loan> overdues = new ArrayList<>();
-        for (Loan loan:activeLoans.values()){
+        for (Loan loan:activeLoans){
             if (currentDay>loan.getDueDay()) {
                 overdues.add(loan);
             }
@@ -139,10 +167,73 @@ public class Library{
         }
         return inventory;
     }
+    public LibraryItem getItem(String itemId){
+        for (LibraryItem it:items.values()){
+            if (it.getId().equals(itemId)){return it;}
+        }
+        return null; //error: if item not found.
+    }
     public int getCurrentDay(){return currentDay;}
     public List<Loan> getMemberLoans(String memId){
         Member member = getMember(memId);
         return member.getLoans(); 
     }
-
+    public int advanceDays(int days){
+        currentDay += days;
+        return currentDay+days;
+    }
+    void addBook(String id, String title ,String author){
+        Book b = new Book(id,title,author);
+        items.put(id, b);
+    }
+    void addMagazine(String id, String title ,String issue){
+        Magazine b = new Magazine (id,title,issue);
+        items.put(id, b);
+    }
+    void addReferenceBook(String id,String title,String author){
+        ReferenceBook b = new ReferenceBook(id, title, author);
+        items.put(id,b);
+    }
+    void addMember(String id, String name, String type){
+        
+        if (type.equals("Faculty")){
+            Member m = new Faculty(id,name);
+            members.put(id,m);
+        }
+        else if (type.equals("Student")){
+            Member m = new Student(id, name);
+            members.put(id,m);
+        }
+        else if (type.equals("Staff")){
+            Member m = new Staff(id, name);
+            members.put(id,m);
+        }
+    }
+    public int borrowItem(String memberId, String itemId){
+        Member borrower = getMember(memberId);
+        LibraryItem it = getItem(itemId);
+        Loan newloan = new Loan(it, borrower, currentDay+borrower.getLoanPeriod());
+        it.setLoan(newloan);
+        return newloan.getDueDay();
+    }
+    private void clearloan(Loan l){
+        for (Loan lon:activeLoans){
+            if (lon.equals(l)){
+                activeLoans.remove(l);
+            }
+        }
+    }
+    public int returnItem(String itemId){
+        LibraryItem tbr = getItem(itemId);
+        for (Loan l:activeLoans){
+            if (l.getItem().equals(tbr)){
+                Member jisneborrowkiya = l.getMember();
+                int due = Math.max(0, Math.abs(l.getDueDay()-currentDay)*l.getFineRate());
+                jisneborrowkiya.removeloan(l);
+                clearloan(l);
+                return due;
+            }
+        }
+        return 0;//error
+    }
 }

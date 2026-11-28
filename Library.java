@@ -15,6 +15,7 @@ abstract class Member{
     public void removeloan(Loan returned){
         this.loans.remove(returned);
     }
+    public void setLoan(Loan l){loans.add(l);}
     public abstract int getLoanPeriod();
     public abstract int getMaxItems();
 }
@@ -97,6 +98,7 @@ abstract class LibraryItem{
     public String getTitle(){return this.title;}
     public Loan getcurreLoan(){return currentLoan;}
     public void setLoan(Loan newloan){this.currentLoan = newloan;}
+    public void clearloan(){this.currentLoan = null;}
 }
 
 class ReferenceBook extends LibraryItem{
@@ -180,7 +182,7 @@ public class Library{
     }
     public int advanceDays(int days){
         currentDay += days;
-        return currentDay+days;
+        return currentDay;
     }
     void addBook(String id, String title ,String author){
         Book b = new Book(id,title,author);
@@ -214,23 +216,19 @@ public class Library{
         LibraryItem it = getItem(itemId);
         Loan newloan = new Loan(it, borrower, currentDay+borrower.getLoanPeriod());
         it.setLoan(newloan);
+        borrower.setLoan(newloan);
+        activeLoans.add(newloan);
         return newloan.getDueDay();
-    }
-    private void clearloan(Loan l){
-        for (Loan lon:activeLoans){
-            if (lon.equals(l)){
-                activeLoans.remove(l);
-            }
-        }
     }
     public int returnItem(String itemId){
         LibraryItem tbr = getItem(itemId);
         for (Loan l:activeLoans){
             if (l.getItem().equals(tbr)){
                 Member jisneborrowkiya = l.getMember();
-                int due = Math.max(0, Math.abs(l.getDueDay()-currentDay)*l.getFineRate());
+                int due = Math.max(0,currentDay-l.getDueDay())*l.getFineRate();
                 jisneborrowkiya.removeloan(l);
-                clearloan(l);
+                activeLoans.removeIf(loan -> loan.equals(l));
+                tbr.clearloan();
                 return due;
             }
         }

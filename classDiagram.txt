@@ -1,0 +1,163 @@
+classDiagram
+    direction TB
+
+    class Library {
+        -items: Map~String, LibraryItem~
+        -members: Map~String, Member~
+        -activeLoans: Map~String, Loan~
+        -currentDay: int
+        +addBook(id: String, title: String, author: String): void
+        +addMagazine(id: String, title: String, issue: String): void
+        +addReferenceBook(id: String, title: String, author: String): void
+        +addMember(id: String, name: String, type: String): void
+        +borrowItem(memberId: String, itemId: String): int
+        +returnItem(itemId: String): int
+        +advanceDays(days: int): int
+        +searchItems(query: String): List~LibraryItem~
+        +getMemberLoans(memberId: String): List~Loan~
+        +getOverdueLoans(): List~Loan~
+        +getInventory(): List~LibraryItem~
+        +getCurrentDay(): int
+    }
+
+    class Main {
+        +main(args: String[]): void
+    }
+
+    class Member {
+        <<abstract>>
+        -id: String
+        -name: String
+        -loans: List~Loan~
+        +Member(id: String, name: String)
+        +getId(): String
+        +getName(): String
+        +getLoans(): List~Loan~
+        +canBorrow(): boolean
+        +addLoan(loan: Loan): void
+        +removeLoan(loan: Loan): void
+        +getMaxItems(): int
+        +getLoanPeriod(): int
+    }
+
+    class Faculty {
+        +Faculty(id: String, name: String)
+        +getMaxItems(): int
+        +getLoanPeriod(): int
+    }
+
+    class Staff {
+        +Staff(id: String, name: String)
+        +getMaxItems(): int
+        +getLoanPeriod(): int
+    }
+
+    class Student {
+        +Student(id: String, name: String)
+        +getMaxItems(): int
+        +getLoanPeriod(): int
+    }
+
+    class LibraryItem {
+        <<abstract>>
+        -id: String
+        -title: String
+        -currentLoan: Loan
+        +LibraryItem(id: String, title: String)
+        +getId(): String
+        +getTitle(): String
+        +isAvailable(): boolean
+        +getCurrentLoan(): Loan
+        +setCurrentLoan(loan: Loan): void
+        +isBorrowable(): boolean
+        +getType(): String
+    }
+
+    class Book {
+        -author: String
+        +Book(id: String, title: String, author: String)
+        +getAuthor(): String
+        +getType(): String
+        +isBorrowable(): boolean
+        +getFineRate(): int
+    }
+
+    class ReferenceBook {
+        -author: String
+        +ReferenceBook(id: String, title: String, author: String)
+        +getAuthor(): String
+        +getType(): String
+    }
+
+    class Magazine {
+        -issue: String
+        +Magazine(id: String, title: String, issue: String)
+        +getIssue(): String
+        +getType(): String
+        +isBorrowable(): boolean
+        +getFineRate(): int
+    }
+
+    class Borrowable {
+        <<interface>>
+        +getFineRate(): int
+    }
+
+    class Loan {
+        -item: LibraryItem
+        -member: Member
+        -dueDay: int
+        +Loan(item: LibraryItem, member: Member, dueDay: int)
+        +getItem(): LibraryItem
+        +getMember(): Member
+        +getDueDay(): int
+        +isOverdue(currentDay: int): boolean
+        +getDaysLate(currentDay: int): int
+        +calculateFine(currentDay: int): int
+    }
+
+    class LibraryException {
+        +LibraryException(message: String)
+    }
+    class ItemNotFoundException {
+        +ItemNotFoundException(id: String)
+    }
+    class MemberNotFoundException {
+        +MemberNotFoundException(id: String)
+    }
+    class ItemNotAvailableException {
+        +ItemNotAvailableException(message: String)
+    }
+    class ItemNotOnLoanException {
+        +ItemNotOnLoanException(id: String)
+    }
+    class BorrowLimitExceededException {
+        +BorrowLimitExceededException(memberId: String, max: int)
+    }
+
+    %% Inheritance
+    Member <|-- Faculty
+    Member <|-- Staff
+    Member <|-- Student
+    LibraryItem <|-- Book
+    LibraryItem <|-- ReferenceBook
+    LibraryItem <|-- Magazine
+    Borrowable <|.. Book
+    Borrowable <|.. Magazine
+    LibraryException <|-- ItemNotFoundException
+    LibraryException <|-- MemberNotFoundException
+    LibraryException <|-- ItemNotAvailableException
+    LibraryException <|-- ItemNotOnLoanException
+    LibraryException <|-- BorrowLimitExceededException
+
+    %% Associations
+    Library "1" --> "0..*" LibraryItem
+    Library "1" --> "0..*" Member
+    Library "1" --> "0..*" Loan
+    Member "1" --> "0..*" Loan
+    LibraryItem "0..1" --> "1" Loan
+
+    %% Dependencies
+    Loan ..> Borrowable : «uses»
+    Library ..> LibraryException : «throws»
+    Main ..> Library
